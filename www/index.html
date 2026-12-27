@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AIHUB Mobile</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-logo">A</span>
+        <div>
+          <div class="brand-name">AIHUB Mobile</div>
+          <div class="brand-sub" id="topSub">Muse 多号掌上工作台</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="btnSyncAll" title="同步全部 Muse 额度">🔄</button>
+        <button type="button" class="icon-btn" id="btnAddAcct" title="新增账号">＋</button>
+      </div>
+    </header>
+
+    <main class="views">
+      <!-- Tab 1: Accounts -->
+      <section class="view is-active" id="view-accounts">
+        <div class="search-row">
+          <input type="search" id="acctSearch" placeholder="搜索账号名称 / 地区 / 备注..." />
+          <span class="pill-count" id="acctCount">0 号</span>
+        </div>
+        <div class="acct-list" id="acctList"></div>
+      </section>
+
+      <!-- Tab 2: Dispatch & Ledger -->
+      <section class="view" id="view-dispatch">
+        <div class="card">
+          <div class="card-hdr">
+            <strong>🎯 防撞车按行拆单</strong>
+            <span class="muted" id="dispatchSelCount">已选 0 个副号</span>
+          </div>
+          <div class="chip-wrap" id="dispatchChips"></div>
+          <textarea id="dispatchInput" rows="4" placeholder="每行写 1 个独立选题，自动查重并逐行分配给勾选的 Muse 副号..."></textarea>
+          <div class="row-actions">
+            <button type="button" class="btn btn-primary" id="btnRunDispatch">🚀 查重并拆单登记</button>
+            <button type="button" class="btn" id="btnSelectAllSubs">全选/取消</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <strong>📋 共享选题台账</strong>
+            <span class="muted" id="ledgerCount">0 条</span>
+          </div>
+          <div class="ledger-list" id="ledgerList"></div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Notebook -->
+      <section class="view" id="view-notes">
+        <div class="card">
+          <div class="card-hdr">
+            <strong>📒 新建提示词 / 笔记</strong>
+          </div>
+          <input type="text" id="noteTitle" placeholder="标题（如：30s 竖屏爆款脚本模板）" />
+          <textarea id="noteBody" rows="3" placeholder="正文内容..."></textarea>
+          <button type="button" class="btn btn-primary" id="btnSaveNote">💾 保存到笔记本</button>
+        </div>
+        <div class="note-list" id="noteList"></div>
+      </section>
+
+      <!-- Tab 4: Settings -->
+      <section class="view" id="view-settings">
+        <div class="card">
+          <div class="card-hdr"><strong>🎨 视觉主题</strong></div>
+          <div class="row-actions">
+            <button type="button" class="btn" data-set-skin="warm">📜 暖米白护眼</button>
+            <button type="button" class="btn" data-set-skin="dark">🌙 深空钛暗</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hdr"><strong>🔄 与电脑版 AIHUB 互通备份</strong></div>
+          <p class="muted" style="margin:0 0 10px;font-size:12.5px;">支持直接导入电脑版 AIHUB 导出的 JSON 配置，把多号列表一键同步到手机。</p>
+          <div class="row-actions">
+            <button type="button" class="btn btn-primary" id="btnExportJson">📤 导出备份 JSON</button>
+            <label class="btn" style="cursor:pointer;">
+              📥 导入电脑版/手机版 JSON
+              <input type="file" id="fileImportJson" accept=".json" hidden />
+            </label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hdr"><strong>ℹ️ 关于 AIHUB Mobile</strong></div>
+          <p class="muted" style="margin:0;font-size:12.5px;">v1.0.0 · MIT 开源 · 所有账号与 Cookie 仅保存在本机，零云端上传。</p>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar">
+      <button type="button" class="tab-item is-active" data-tab="accounts"><span>💬</span><small>账号</small></button>
+      <button type="button" class="tab-item" data-tab="dispatch"><span>🎛️</span><small>拆单台账</small></button>
+      <button type="button" class="tab-item" data-tab="notes"><span>📒</span><small>笔记本</small></button>
+      <button type="button" class="tab-item" data-tab="settings"><span>⚙️</span><small>设置</small></button>
+    </nav>
+  </div>
+
+  <!-- Full-screen Chat Drawer -->
+  <div class="drawer hidden" id="chatDrawer">
+    <div class="drawer-hdr">
+      <button type="button" class="icon-btn" id="btnChatBack">←</button>
+      <div class="drawer-title-wrap">
+        <div class="drawer-title" id="chatAcctName">Muse</div>
+        <div class="drawer-sub" id="chatAcctQuota">点击右侧刷新额度</div>
+      </div>
+      <button type="button" class="icon-btn" id="btnChatQuota" title="同步额度">🔄</button>
+    </div>
+    <div class="chat-log" id="chatLog"></div>
+    <div class="chat-bar">
+      <button type="button" class="icon-btn" id="btnPickNote" title="引用笔记本">📒</button>
+      <textarea id="chatInput" rows="1" placeholder="输入指令发给 Muse..."></textarea>
+      <button type="button" class="btn btn-primary" id="btnChatSend">发送</button>
+    </div>
+  </div>
+
+  <!-- Add / Edit Account Modal -->
+  <div class="modal hidden" id="acctModal">
+    <div class="modal-card">
+      <div class="card-hdr">
+        <strong id="acctModalTitle">新增 Muse 账号</strong>
+        <button type="button" class="icon-btn" id="btnCloseModal">✕</button>
+      </div>
+      <input type="text" id="fName" placeholder="账号名称（如 Muse-1）" />
+      <input type="text" id="fRegion" placeholder="地区标签（如 TW / US / SG）" />
+      <textarea id="fCookie" rows="3" placeholder="粘贴 hatch_sess 或完整 Cookie 请求头（用于免扫码直连查额度）"></textarea>
+      <input type="text" id="fNote" placeholder="备注（选填）" />
+      <div class="row-actions">
+        <button type="button" class="btn btn-primary" id="btnSaveAcct">💾 保存账号</button>
+        <button type="button" class="btn btn-danger hidden" id="btnDelAcct">🗑 删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="./app.js"></script>
+</body>
+</html>

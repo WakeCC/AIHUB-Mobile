@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>AIHUB 手机遥控端</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2a;
+      --border: #232f4a;
+      --text: #e8eefc;
+      --muted: #8ea0c6;
+      --accent: #7c3aed;
+      --accent-2: #06b6d4;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--text); padding-bottom: 28px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(11,15,25,0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+    .dot.off { background: var(--bad); }
+    .hdr-actions { display: flex; gap: 8px; }
+    button {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      border-radius: 10px; padding: 7px 11px; font-size: 13px; cursor: pointer;
+    }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none; color: #fff; font-weight: 600;
+    }
+    button:active { opacity: 0.85; }
+    .tabs {
+      display: flex; gap: 8px; padding: 10px 14px 4px;
+    }
+    .tab { flex: 1; text-align: center; padding: 9px; border-radius: 10px; font-size: 13px; color: var(--muted); }
+    .tab.active { background: #1c2540; color: #fff; border-color: #364770; font-weight: 600; }
+    main { padding: 10px 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .name { font-weight: 600; font-size: 15px; }
+    .badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 99px;
+      background: #1d2942; color: var(--muted);
+    }
+    .badge.ok { background: rgba(16,185,129,0.18); color: #34d399; }
+    .badge.busy { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .badge.bad { background: rgba(239,68,68,0.18); color: #f87171; }
+    .meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .preview {
+      font-size: 12.5px; color: #cbd5f5; line-height: 1.45;
+      background: #0d1322; border-radius: 8px; padding: 8px;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip {
+      padding: 6px 10px; border-radius: 99px; font-size: 12px;
+      border: 1px solid var(--border); background: #0f1627; color: var(--muted);
+    }
+    .chip.sel { background: rgba(124,58,237,0.28); border-color: var(--accent); color: #fff; }
+    textarea {
+      width: 100%; min-height: 100px; border-radius: 12px; border: 1px solid var(--border);
+      background: #0d1322; color: var(--text); padding: 10px; font-size: 14px; resize: vertical;
+      margin-bottom: 10px;
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      background: #1f2937; color: #fff; padding: 9px 14px; border-radius: 99px;
+      font-size: 13px; border: 1px solid #374151; z-index: 99; display: none;
+    }
+    .hidden { display: none; }
+    .sub-btn { margin-top: 8px; font-size: 12px; padding: 5px 10px; }
+    .card.clickable { cursor: pointer; transition: border-color 0.15s; }
+    .card.clickable:active { border-color: var(--accent-2); background: #182138; }
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 50;
+      display: none; flex-direction: column; justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      background: #0f1627; border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0; height: 84vh;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .drawer-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px; border-bottom: 1px solid var(--border);
+      background: #131a2a;
+    }
+    .drawer-body {
+      flex: 1; overflow-y: auto; padding: 14px 16px;
+      font-size: 14px; line-height: 1.6; color: #dbe4ff; white-space: pre-wrap; word-break: break-word;
+    }
+    .drawer-ftr {
+      padding: 10px 14px 18px; border-top: 1px solid var(--border);
+      background: #131a2a; display: flex; gap: 8px; align-items: flex-end;
+    }
+    .drawer-ftr textarea {
+      margin: 0; min-height: 44px; max-height: 110px; flex: 1; font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="hubDot" class="dot"></span>
+      <span>AIHUB 遥控端</span>
+    </div>
+    <div class="hdr-actions">
+      <button id="btnProbe">测IP</button>
+      <button id="btnRefresh" class="primary">刷新</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="status">实时状态</button>
+    <button class="tab" data-tab="send">远程派活</button>
+    <button class="tab" data-tab="ledger">防撞台账</button>
+  </div>
+
+  <main>
+    <div id="statusMeta" class="meta" style="margin-bottom:8px;">正在连接电脑端 AIHUB...</div>
+    <section id="panelStatus"></section>
+
+    <section id="panelSend" class="hidden">
+      <div class="card">
+        <div class="meta" style="margin-bottom:8px;">选择目标账号（可多选群发）：</div>
+        <div id="targetChips" class="chips"></div>
+        <textarea id="promptInput" placeholder="输入要发给 Muse 的指令..."></textarea>
+        <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;">
+          <label style="font-size:12px;color:var(--muted);">
+            <input id="autoSubmitChk" type="checkbox" checked /> 自动提交发送
+          </label>
+          <button id="btnSend" class="primary">🚀 一键派发</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="panelLedger" class="hidden"></section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop">
+    <div class="drawer">
+      <div class="drawer-hdr">
+        <div>
+          <div id="drawerTitle" class="name">Muse 详情</div>
+          <div id="drawerMeta" class="meta" style="margin:2px 0 0;"></div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="drawerRefreshBtn">刷新</button>
+          <button id="drawerCloseBtn">关闭</button>
+        </div>
+      </div>
+      <div id="drawerBody" class="drawer-body">正在读取最新回复...</div>
+      <div class="drawer-ftr">
+        <textarea id="drawerInput" placeholder="直接给这个 Muse 发消息..."></textarea>
+        <button id="drawerSendBtn" class="primary" style="height:44px;padding:0 16px;">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = { accounts: [], tasks: [], selected: new Set() };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => t.style.display = 'none', 2600);
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    async function loadOverview() {
+      try {
+        const res = await fetch('/api/overview');
+        const data = await res.json();
+        document.getElementById('hubDot').classList.toggle('off', !data.hubOnline);
+        document.getElementById('statusMeta').textContent = data.hubOnline
+          ? `电脑端 AIHUB 在线 · 更新于 ${data.updatedAt} · 共 ${(data.accounts || []).length} 个 Muse`
+          : `离线提示：${data.statusError || '请先打开电脑端 AIHUB'}`;
+        state.accounts = Array.isArray(data.accounts) ? data.accounts : [];
+        state.tasks = Array.isArray(data.tasks) ? data.tasks : [];
+        if (state.selected.size === 0) {
+          state.accounts.filter((a) => !a.isMaster).forEach((a) => state.selected.add(a.id));
+        }
+        renderStatus();
+        renderChips();
+        renderLedger();
+      } catch (e) {
+        showToast('连接失败：' + e.message);
+      }
+    }
+
+    function renderStatus() {
+      const el = document.getElementById('panelStatus');
+      if (!state.accounts.length) {
+        el.innerHTML = '<div class="card"><div class="meta">暂无 Muse 账号数据</div></div>';
+        return;
+      }
+      el.innerHTML = state.accounts.map((a) => {
+        const st = String(a.statusLabel || a.status || a.quotaStatus || '待命');
+        const cls = /生成|运作|busy|working|loading/i.test(st) ? 'busy' : (/离线|失败|error|offline/i.test(st) ? 'bad' : 'ok');
+        return `
+          <div class="card clickable" onclick="openMuseDrawer('${esc(a.id)}')">
+            <div class="card-top">
+              <div class="name">${esc(a.name || a.id)} ${a.isMaster ? '⭐' : ''}</div>
+              <span class="badge ${cls}">${esc(st)}</span>
+            </div>
+            <div class="meta">IP: ${esc(a.lastIp || a.ip || '未检测')} · 代理: ${esc(a.proxy || '系统默认')}</div>
+            <div class="preview">${esc(a.latestReplyPreview || a.latestReply || a.note || '点击进入查看最新回复并直接发消息')}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderChips() {
+      const wrap = document.getElementById('targetChips');
+      wrap.innerHTML = state.accounts.map((a) => {
+        const sel = state.selected.has(a.id) ? 'sel' : '';
+        return `<span class="chip ${sel}" onclick="toggleSel('${esc(a.id)}')">${esc(a.name || a.id)}</span>`;
+      }).join('');
+    }
+
+    window.toggleSel = (id) => {
+      if (state.selected.has(id)) state.selected.delete(id);
+      else state.selected.add(id);
+      renderChips();
+    };
+
+    let activeDrawerId = null;
+    async function loadDrawerReply(id) {
+      const body = document.getElementById('drawerBody');
+      body.textContent = '正在读取最新回复...';
+      try {
+        const r = await fetch('/api/reply?accountId=' + encodeURIComponent(id)).then((x) => x.json());
+        if (!r.ok) {
+          body.textContent = '读取失败：' + (r.error || '未知错误');
+          return;
+        }
+        const txt = typeof r.data === 'string' ? r.data : (r.data.text || r.data.reply || r.data.content || JSON.stringify(r.data, null, 2));
+        body.textContent = String(txt || '暂无回复内容').trim();
+      } catch (e) {
+        body.textContent = '网络异常：' + e.message;
+      }
+    }
+
+    window.openMuseDrawer = (id) => {
+      const a = state.accounts.find((x) => x.id === id);
+      if (!a) return;
+      activeDrawerId = id;
+      document.getElementById('drawerTitle').textContent = (a.name || id) + (a.isMaster ? ' ⭐' : '');
+      document.getElementById('drawerMeta').textContent = `状态：${a.statusLabel || a.status || '待命'} · IP：${a.lastIp || '未检测'}`;
+      document.getElementById('drawerBackdrop').classList.add('open');
+      loadDrawerReply(id);
+    };
+
+    document.getElementById('drawerCloseBtn').onclick = () => {
+      document.getElementById('drawerBackdrop').classList.remove('open');
+      activeDrawerId = null;
+    };
+    document.getElementById('drawerBackdrop').onclick = (e) => {
+      if (e.target.id === 'drawerBackdrop') {
+        document.getElementById('drawerBackdrop').classList.remove('open');
+        activeDrawerId = null;
+      }
+    };
+    document.getElementById('drawerRefreshBtn').onclick = () => {
+      if (activeDrawerId) loadDrawerReply(activeDrawerId);
+    };
+    document.getElementById('drawerSendBtn').onclick = async () => {
+      const text = document.getElementById('drawerInput').value.trim();
+      if (!activeDrawerId || !text) return showToast('请输入消息');
+      showToast('正在发送...');
+      const r = await fetch('/api/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountIds: [activeDrawerId], text, autoSubmit: true }),
+      }).then((x) => x.json());
+      if (!r.ok) return showToast('发送失败: ' + r.error);
+      document.getElementById('drawerInput').value = '';
+      showToast('✅ 已发送');
+      setTimeout(() => { if (activeDrawerId) loadDrawerReply(activeDrawerId); }, 1800);
+    };
+
+    function renderLedger() {
+      const el = document.getElementById('panelLedger');
+      if (!state.tasks.length) {
+        el.innerHTML = '<div class="card"><div class="meta">台账暂无选题记录</div></div>';
+        return;
+      }
+      el.innerHTML = state.tasks.slice(0, 50).map((t) => `
+        <div class="card">
+          <div class="card-top">
+            <div class="name">${esc(t.topic || t.title || '未命名选题')}</div>
+            <span class="badge ok">${esc(t.status || '进行中')}</span>
+          </div>
+          <div class="meta">账号: ${esc(t.accountName || t.accountId || '-')} · ${esc(t.note || '')}</div>
+        </div>`).join('');
+    }
+
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        document.getElementById('panelStatus').classList.toggle('hidden', tab !== 'status');
+        document.getElementById('panelSend').classList.toggle('hidden', tab !== 'send');
+        document.getElementById('panelLedger').classList.toggle('hidden', tab !== 'ledger');
+      };
+    });
+
+    document.getElementById('btnRefresh').onclick = () => loadOverview();
+    document.getElementById('btnProbe').onclick = async () => {
+      showToast('正在安全测 IP...');
+      const r = await fetch('/api/probe-ips', { method: 'POST' }).then((x) => x.json());
+      if (!r.ok) return showToast('测 IP 失败: ' + r.error);
+      showToast('测 IP 完成');
+      loadOverview();
+    };
+    document.getElementById('btnSend').onclick = async () => {
+      const text = document.getElementById('promptInput').value.trim();
+      const accountIds = Array.from(state.selected);
+      if (!accountIds.length || !text) return showToast('请先选账号并输入指令');
+      const autoSubmit = document.getElementById('autoSubmitChk').checked;
+      showToast('正在派发...');
+      const r = await fetch('/api/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountIds, text, autoSubmit }),
+      }).then((x) => x.json());
+      if (!r.ok) return showToast('派发失败: ' + r.error);
+      showToast(`✅ 已派发给 ${accountIds.length} 个账号`);
+      document.getElementById('promptInput').value = '';
+    };
+
+    loadOverview();
+    setInterval(loadOverview, 12000);
+  </script>
+</body>
+</html>

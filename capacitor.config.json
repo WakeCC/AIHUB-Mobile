@@ -1,0 +1,13 @@
+{
+  "appId": "com.aihub.mobile",
+  "appName": "AIHUB",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
