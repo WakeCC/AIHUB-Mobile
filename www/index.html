@@ -7,6 +7,23 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <!-- Full-screen Login Gate (shown when 0 accounts) -->
+  <div class="login-gate hidden" id="loginGate">
+    <div class="login-gate-card">
+      <div class="gate-logo">A</div>
+      <h1 class="gate-title">AIHUB Mobile</h1>
+      <p class="gate-sub">Muse 多号掌上工作台 · 原生直连对话与额度管理</p>
+      <div class="gate-actions">
+        <button type="button" class="btn btn-primary btn-lg" id="btnGateLogin">📱 直接登录 Muse 账号</button>
+        <label class="btn btn-lg gate-import-btn" style="cursor:pointer;">
+          📂 导入桌面版账号配置 (JSON)
+          <input type="file" id="fileGateImportJson" accept=".json" hidden />
+        </label>
+      </div>
+      <p class="gate-footnote">所有账号与 Cookie 仅保存在本机，零云端上传</p>
+    </div>
+  </div>
+
   <div class="app">
     <header class="topbar">
       <div class="brand">
@@ -129,10 +146,17 @@
         <strong id="acctModalTitle">新增 Muse 账号</strong>
         <button type="button" class="icon-btn" id="btnCloseModal">✕</button>
       </div>
+      <div class="auth-primary-box">
+        <button type="button" class="btn btn-primary btn-block" id="btnModalWebLogin">📱 网页直接登录获取</button>
+        <div class="auth-status muted" id="modalCookieStatus">尚未获取登录态，点击上方按钮登录 Muse</div>
+      </div>
       <input type="text" id="fName" placeholder="账号名称（如 Muse-1）" />
       <input type="text" id="fRegion" placeholder="地区标签（如 TW / US / SG）" />
-      <textarea id="fCookie" rows="3" placeholder="粘贴 hatch_sess 或完整 Cookie 请求头（用于免扫码直连查额度）"></textarea>
       <input type="text" id="fNote" placeholder="备注（选填）" />
+      <details class="advanced-cookie" id="cookieDetails">
+        <summary>高级选项：手动粘贴 Cookie（可选）</summary>
+        <textarea id="fCookie" rows="3" placeholder="粘贴 hatch_sess 或完整 Cookie 请求头"></textarea>
+      </details>
       <div class="row-actions">
         <button type="button" class="btn btn-primary" id="btnSaveAcct">💾 保存账号</button>
         <button type="button" class="btn btn-danger hidden" id="btnDelAcct">🗑 删除</button>

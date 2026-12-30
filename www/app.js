@@ -17,9 +17,7 @@
     } catch {}
     return {
       skin: 'warm',
-      accounts: [
-        { id: 'muse_1', name: 'Muse (主控)', region: 'TW', cookie: '', quotaPct: '可用 100%', quotaRemainText: '待同步', note: '点击右上角＋可添加更多账号' },
-      ],
+      accounts: [],
       ledger: [],
       notes: [
         { id: 'n_demo', title: '30s 竖屏爆款脚本模板', body: '前3秒强钩子 + 中段3个核心卖点 + 结尾引导互动。', ts: Date.now() },
@@ -32,6 +30,24 @@
   let editingAcctId = null;
   let activeChatAcctId = null;
   const selectedSubs = new Set();
+
+  function getMuseWebView() {
+    return window.Capacitor?.Plugins?.MuseWebView || null;
+  }
+
+  function updateLoginGate() {
+    const gate = $('loginGate');
+    if (!gate) return;
+    gate.classList.toggle('hidden', state.accounts.length > 0);
+  }
+
+  function updateModalCookieStatus(cookieVal) {
+    const el = $('modalCookieStatus');
+    if (!el) return;
+    const hasCookie = Boolean(String(cookieVal || '').trim());
+    el.textContent = hasCookie ? '✅ 已获取 Muse 登录态（可直接对话与同步额度）' : '尚未获取登录态，点击上方按钮登录 Muse';
+    el.classList.toggle('is-ready', hasCookie);
+  }
 
   function saveState() {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
@@ -117,6 +133,7 @@
   }
 
   function renderAccounts() {
+    updateLoginGate();
     const q = ($('acctSearch')?.value || '').trim().toLowerCase();
     const list = state.accounts.filter((a) => !q || `${a.name} ${a.region} ${a.note}`.toLowerCase().includes(q));
     $('acctCount').textContent = `${state.accounts.length} 号`;
@@ -137,6 +154,10 @@
           <span class="badge">${esc(a.quotaRemainText || '待同步')}</span>
         </div>
         ${a.note ? `<div class="muted">${esc(a.note)}</div>` : ''}
+        <div class="acct-footer">
+          <span class="muted">${a.cookie ? '已登录 Muse' : '未登录'}</span>
+          <button type="button" class="btn-chat-enter" data-open-chat="${esc(a.id)}">进入对话 →</button>
+        </div>
       </div>
     `).join('');
   }
@@ -204,8 +225,66 @@
     $('fRegion').value = acct?.region || '';
     $('fCookie').value = acct?.cookie || '';
     $('fNote').value = acct?.note || '';
+    const details = $('cookieDetails');
+    if (details) details.open = false;
+    updateModalCookieStatus(acct?.cookie || '');
     $('btnDelAcct').classList.toggle('hidden', !acct);
     $('acctModal').classList.remove('hidden');
+  }
+
+  async function openRealMuseChat(acct) {
+    if (!acct) return;
+    const plugin = getMuseWebView();
+    if (plugin && typeof plugin.openChat === 'function') {
+      try {
+        const res = await plugin.openChat({
+          accountId: acct.id,
+          title: acct.name,
+          url: acct.url || 'https://muse.ai',
+          cookie: acct.cookie || '',
+        });
+        if (res && res.cookie && res.cookie !== acct.cookie) {
+          acct.cookie = res.cookie;
+          saveState();
+          renderAccounts();
+        }
+      } catch (e) {
+        showToast(`打开 Muse 对话失败：${e?.message || '请重试'}`);
+      }
+      return;
+    }
+    activeChatAcctId = acct.id;
+    $('chatDrawer').classList.remove('hidden');
+    renderChat();
+  }
+
+  async function handleImportJsonFile(file) {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (Array.isArray(data.accounts)) {
+        const imported = data.accounts.map((a, i) => ({
+          id: a.id || ('imp_' + Date.now() + '_' + i),
+          name: a.name || `账号-${i + 1}`,
+          region: a.lastRegion || a.region || '默认',
+          url: a.url || 'https://muse.ai',
+          cookie: a.cookie || '',
+          quotaPct: a.quotaPct || '可用 100%',
+          quotaRemainText: a.quotaRemainText || '待同步',
+          note: a.note || '',
+        }));
+        state.accounts = imported;
+        if (Array.isArray(data.ledger)) state.ledger = data.ledger;
+        if (Array.isArray(data.notes)) state.notes = data.notes;
+        saveState();
+        renderAccounts();
+        showToast(`✅ 已导入 ${imported.length} 个账号`);
+      } else {
+        showToast('未识别到 accounts 列表');
+      }
+    } catch {
+      showToast('JSON 格式解析失败');
+    }
   }
 
   // Tab switching
@@ -222,10 +301,76 @@
   $('acctSearch')?.addEventListener('input', renderAccounts);
   $('btnAddAcct')?.addEventListener('click', () => openAcctModal(null));
   $('btnCloseModal')?.addEventListener('click', () => $('acctModal').classList.add('hidden'));
+  $('fCookie')?.addEventListener('input', (e) => updateModalCookieStatus(e.target.value));
+
+  $('btnGateLogin')?.addEventListener('click', async () => {
+    const plugin = getMuseWebView();
+    if (!plugin || typeof plugin.openLogin !== 'function') {
+      showToast('当前非 Android 原生环境，请导入 JSON 配置');
+      return;
+    }
+    const newId = 'acct_' + Date.now();
+    try {
+      const res = await plugin.openLogin({ accountId: newId, url: 'https://muse.ai' });
+      if (res && res.ok && res.cookie) {
+        const acct = {
+          id: newId,
+          name: `Muse-${state.accounts.length + 1}`,
+          region: '默认',
+          url: 'https://muse.ai',
+          cookie: res.cookie,
+          quotaPct: '同步中...',
+          quotaRemainText: '待同步',
+          note: '',
+        };
+        state.accounts.push(acct);
+        saveState();
+        renderAccounts();
+        showToast('✅ 登录成功，正在同步额度...');
+        syncMuseQuota(acct);
+      } else if (res && res.ok) {
+        showToast('未检测到有效登录 Cookie，请确认已完成登录');
+      }
+    } catch (e) {
+      showToast(`登录已取消或失败：${e?.message || ''}`);
+    }
+  });
+
+  $('fileGateImportJson')?.addEventListener('change', async (e) => {
+    await handleImportJsonFile(e.target.files?.[0]);
+    e.target.value = '';
+  });
+
+  $('btnModalWebLogin')?.addEventListener('click', async () => {
+    const plugin = getMuseWebView();
+    if (!plugin || typeof plugin.openLogin !== 'function') {
+      showToast('当前非 Android 原生环境，可展开下方高级选项粘贴 Cookie');
+      const details = $('cookieDetails');
+      if (details) details.open = true;
+      return;
+    }
+    const accountId = editingAcctId || ('acct_' + Date.now());
+    try {
+      const res = await plugin.openLogin({ accountId, url: 'https://muse.ai' });
+      if (res && res.ok && res.cookie) {
+        $('fCookie').value = res.cookie;
+        updateModalCookieStatus(res.cookie);
+        if (!$('fName').value.trim()) {
+          $('fName').value = `Muse-${state.accounts.length + 1}`;
+        }
+        showToast('✅ 已获取 Muse 登录态');
+      } else if (res && res.ok) {
+        showToast('未检测到有效 Cookie，请重试');
+      }
+    } catch (e) {
+      showToast(`登录已取消或失败：${e?.message || ''}`);
+    }
+  });
 
   $('btnSaveAcct')?.addEventListener('click', () => {
     const name = $('fName').value.trim();
     if (!name) return showToast('请填写账号名称');
+    let savedAcct = null;
     if (editingAcctId) {
       const a = state.accounts.find((x) => x.id === editingAcctId);
       if (a) {
@@ -233,22 +378,28 @@
         a.region = $('fRegion').value.trim();
         a.cookie = $('fCookie').value.trim();
         a.note = $('fNote').value.trim();
+        savedAcct = a;
       }
     } else {
-      state.accounts.push({
+      savedAcct = {
         id: 'acct_' + Date.now(),
         name,
         region: $('fRegion').value.trim() || '默认',
+        url: 'https://muse.ai',
         cookie: $('fCookie').value.trim(),
         note: $('fNote').value.trim(),
         quotaPct: '可用 100%',
         quotaRemainText: '待同步',
-      });
+      };
+      state.accounts.push(savedAcct);
     }
     saveState();
     $('acctModal').classList.add('hidden');
     renderAccounts();
     showToast('✅ 账号已保存');
+    if (savedAcct && savedAcct.cookie) {
+      syncMuseQuota(savedAcct);
+    }
   });
 
   $('btnDelAcct')?.addEventListener('click', () => {
@@ -269,9 +420,8 @@
     }
     const card = e.target.closest('[data-open-chat]');
     if (card) {
-      activeChatAcctId = card.dataset.openChat;
-      $('chatDrawer').classList.remove('hidden');
-      renderChat();
+      const acct = state.accounts.find((a) => a.id === card.dataset.openChat);
+      if (acct) openRealMuseChat(acct);
     }
   });
 
@@ -388,32 +538,7 @@
   });
 
   $('fileImportJson')?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      if (Array.isArray(data.accounts)) {
-        const imported = data.accounts.map((a, i) => ({
-          id: a.id || ('imp_' + Date.now() + '_' + i),
-          name: a.name || `账号-${i + 1}`,
-          region: a.lastRegion || a.region || '默认',
-          cookie: a.cookie || '',
-          quotaPct: a.quotaPct || '可用 100%',
-          quotaRemainText: a.quotaRemainText || '待同步',
-          note: a.note || '',
-        }));
-        state.accounts = imported;
-        if (Array.isArray(data.ledger)) state.ledger = data.ledger;
-        if (Array.isArray(data.notes)) state.notes = data.notes;
-        saveState();
-        renderAccounts();
-        showToast(`✅ 已导入 ${imported.length} 个账号`);
-      } else {
-        showToast('未识别到 accounts 列表');
-      }
-    } catch {
-      showToast('JSON 格式解析失败');
-    }
+    await handleImportJsonFile(e.target.files?.[0]);
     e.target.value = '';
   });
 
